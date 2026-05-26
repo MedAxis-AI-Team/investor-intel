@@ -262,7 +262,7 @@ def enforce_suggested_contact(value: str, investor_notes: str | None) -> str:
 # Investor scoring normalization (score_investors output)
 # ---------------------------------------------------------------------------
 
-def bucket_score(raw: int | None, high: int = 70, mid: int = 45) -> str | None:
+def bucket_score(raw: int | None, high: int = 85, mid: int = 70) -> str | None:
     """Convert raw 0–100 axis score to 'High' / 'Medium' / 'Low'.
 
     Returns None if raw is None (e.g. scientific_regulatory_fit not scored).

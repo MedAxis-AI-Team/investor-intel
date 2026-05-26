@@ -317,9 +317,13 @@ class ScoringService:
             else:
                 composite_score = _weighted_overall(breakdown=breakdown, weights=self._weights)
 
+            evidence_urls = list(llm_score.evidence_urls)
+            if not evidence_urls and investor.website:
+                evidence_urls = [investor.website]
+
             confidence_score = penalize_for_missing_evidence(
                 float(llm_score.confidence_score),
-                llm_score.evidence_urls,
+                evidence_urls,
                 policy=self._confidence_policy,
             )
 
@@ -344,7 +348,7 @@ class ScoringService:
                 investor_source=source,
                 confidence=to_confidence(confidence_score, policy=self._confidence_policy),
                 suggested_contact=llm_score.suggested_contact,
-                evidence_urls=list(llm_score.evidence_urls)[:EVIDENCE_URLS_MAX],
+                evidence_urls=evidence_urls[:EVIDENCE_URLS_MAX],
                 dimension_strengths=dimension_strengths,
                 narrative_summary=(llm_score.narrative_summary or "")[:NARRATIVE_MAX],
                 top_claims=list(llm_score.top_claims)[:TOP_CLAIMS_MAX],
@@ -365,7 +369,7 @@ class ScoringService:
                 re_engagement_notes=None,
                 full_axis_breakdown=breakdown,
                 notes=advisor_notes,
-                evidence_urls=list(llm_score.evidence_urls)[:EVIDENCE_URLS_MAX],
+                evidence_urls=evidence_urls[:EVIDENCE_URLS_MAX],
             ))
 
         return ScoreInvestorsResponse(results=results, advisor_data=advisor_data, version_bundle=version_bundle)
