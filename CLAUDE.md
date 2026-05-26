@@ -67,7 +67,7 @@ source venv/bin/activate && coverage run -m pytest && coverage report -m        
 | recency | market_activity |
 | geography | geographic_proximity |
 
-Bucketing: raw ≥70 → "High" · ≥45 → "Medium" · <45 → "Low". Implemented in `_llm_normalizers.bucket_score()`.
+Bucketing: raw ≥85 → "High" · ≥70 → "Medium" · <70 → "Low". Implemented in `_llm_normalizers.bucket_score()`. Tuned 2026-05-26 from 70/45 to 85/70 so Tier 1 investors (composite ≥75) differentiate visibly instead of all collapsing to High.
 
 **investor_source consolidation:** When `client_id` is provided in the request and `DATABASE_URL` is set, the `/score-investors` router queries `client_investors` to tag each investor as `"client_provided"` (matched) or `"discovery"` (not in tracker). Degrades gracefully to `"discovery"` for all when DB is unavailable.
 

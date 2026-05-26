@@ -92,6 +92,61 @@ def test_score_investors_penalizes_missing_evidence(monkeypatch) -> None:
     assert confidence["score"] <= 0.6
 
 
+def test_score_investors_website_acts_as_evidence_fallback(monkeypatch) -> None:
+    """When LLM returns no evidence_urls but investor.website is set, no penalty applies."""
+
+    class _NoEvidenceLlm:
+        async def score_investor(
+            self,
+            *,
+            client_name: str,
+            client_thesis: str,
+            client_geography: str | None,
+            client_funding_target: str | None,
+            investor_name: str,
+            investor_notes: str | None,
+            scoring_instructions=None,
+        ) -> LlmInvestorScore:
+            return LlmInvestorScore(
+                thesis_alignment=80,
+                stage_fit=70,
+                check_size_fit=60,
+                scientific_regulatory_fit=55,
+                recency=65,
+                geography=50,
+                notes=None,
+                outreach_angle="Generic outreach.",
+                avoid=None,
+                suggested_contact="Partner",
+                evidence_urls=[],
+                confidence_score=0.85,
+                narrative_summary="Summary.",
+                top_claims=[],
+            )
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-anthropic-key")
+    get_settings.cache_clear()
+
+    app = create_app()
+    app.dependency_overrides[get_llm_client] = lambda: _NoEvidenceLlm()
+    client_with_website = TestClient(app)
+
+    res = client_with_website.post(
+        "/score-investors",
+        json={
+            "client": {"name": "Acme", "thesis": "Bio"},
+            "investors": [{"name": "Firm A", "website": "https://firm-a.example"}],
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    result = body["data"]["results"][0]
+    confidence = result["confidence"]
+    assert confidence["score"] == 0.85
+    assert confidence["tier"] == "HIGH"
+    assert "https://firm-a.example" in result["evidence_urls"]
+
+
 def test_score_investors_with_funding_target(client) -> None:
     res = client.post(
         "/score-investors",

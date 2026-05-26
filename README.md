@@ -269,7 +269,7 @@ All config via environment variables. See `.env.example` for the full list.
 | `GH_TOKEN` | — | Optional. GitHub token for GitHub data source |
 | `XAI_API_KEY` | — | Optional. xAI API key for X/Grok signal source |
 | `ENVIRONMENT` | `development` | `development` or `production` |
-| `LLM_MODEL` | `claude-sonnet-4-20250514` | Claude model to use |
+| `LLM_MODEL` | `claude-opus-4-6` | Claude model to use |
 | `LLM_MAX_TOKENS` | `4096` | Max tokens per LLM response |
 | `REQUEST_TIMEOUT_SECONDS` | `20` | LLM call timeout |
 | `RATE_LIMIT_WINDOW_SECONDS` | `60` | Rate limit window |

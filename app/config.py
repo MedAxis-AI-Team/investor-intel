@@ -20,7 +20,7 @@ class Settings(BaseSettings):
 
     request_timeout_seconds: float = Field(default=60.0, alias="REQUEST_TIMEOUT_SECONDS")
 
-    llm_model: str = Field(default="claude-sonnet-4-20250514", alias="LLM_MODEL")
+    llm_model: str = Field(default="claude-opus-4-6", alias="LLM_MODEL")
     llm_max_tokens: int = Field(default=4096, alias="LLM_MAX_TOKENS", ge=1, le=8192)
 
     rate_limit_window_seconds: int = Field(default=60, alias="RATE_LIMIT_WINDOW_SECONDS")
