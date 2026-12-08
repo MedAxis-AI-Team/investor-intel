@@ -254,7 +254,7 @@ tests/
 | recency | 0.10 |
 | geography | 0.05 |
 
-When `scientific_regulatory_fit` is null, its weight redistributes to `thesis_alignment`.
+When `scientific_regulatory_fit` is null, its weight redistributes to `thesis_alignment`. When `check_size_fit` is null (no check-size evidence in the notes), its weight spreads proportionally over the remaining axes and `capital_alignment` shows `"Unverified"`.
 
 Confidence tiers: **HIGH** (≥ 0.8), **MEDIUM** (≥ 0.6), **LOW** (< 0.6). Missing evidence URLs apply a 0.25 penalty to confidence before tier assignment.
 

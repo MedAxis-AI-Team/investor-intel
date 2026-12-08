@@ -99,27 +99,21 @@ class ScoreWeights:
 
 
 def _weighted_overall(*, breakdown: InvestorScoreBreakdown, weights: ScoreWeights) -> int:
-    # When scientific_regulatory_fit is null, redistribute its weight to thesis_alignment
+    # Null sci/reg: its weight goes to thesis_alignment.
+    # Null check size: its weight spreads proportionally over the remaining axes.
     sci_reg = breakdown.scientific_regulatory_fit
-    if sci_reg is not None:
-        score = (
-            breakdown.thesis_alignment * weights.thesis_alignment
-            + breakdown.stage_fit * weights.stage_fit
-            + breakdown.check_size_fit * weights.check_size_fit
-            + sci_reg * weights.scientific_regulatory_fit
-            + breakdown.recency * weights.recency
-            + breakdown.geography * weights.geography
-        )
-    else:
-        redistributed_thesis = weights.thesis_alignment + weights.scientific_regulatory_fit
-        score = (
-            breakdown.thesis_alignment * redistributed_thesis
-            + breakdown.stage_fit * weights.stage_fit
-            + breakdown.check_size_fit * weights.check_size_fit
-            + breakdown.recency * weights.recency
-            + breakdown.geography * weights.geography
-        )
-    return int(round(score))
+    thesis_w = weights.thesis_alignment + (weights.scientific_regulatory_fit if sci_reg is None else 0.0)
+    pairs = [
+        (breakdown.thesis_alignment, thesis_w),
+        (breakdown.stage_fit, weights.stage_fit),
+        (breakdown.check_size_fit, weights.check_size_fit),
+        (sci_reg, weights.scientific_regulatory_fit),
+        (breakdown.recency, weights.recency),
+        (breakdown.geography, weights.geography),
+    ]
+    scored = [(v, w) for v, w in pairs if v is not None]
+    total_w = sum(w for _, w in scored)
+    return int(round(sum(v * w for v, w in scored) / total_w))
 
 
 def _investor_text(investor: InvestorInput) -> str:
@@ -142,21 +136,25 @@ def _policy_weighted_overall(
     policy: ScoringPolicy,
     investor: InvestorInput,
 ) -> int:
-    axis_map: dict[str, float] = {
+    axis_map: dict[str, float | None] = {
         "thesis_alignment": float(breakdown.thesis_alignment),
         "stage_fit": float(breakdown.stage_fit),
-        "check_size_fit": float(breakdown.check_size_fit),
+        "check_size_fit": None if breakdown.check_size_fit is None else float(breakdown.check_size_fit),
         "scientific_regulatory_fit": float(breakdown.scientific_regulatory_fit or 0),
         "recency": float(breakdown.recency),
         "geography": float(breakdown.geography),
     }
 
-    weight_sum = sum(c.weight for c in policy.policy_components)
+    # Unverified check size drops out and the remaining components renormalize.
+    components = [c for c in policy.policy_components if axis_map[c.axis] is not None]
+    weight_sum = sum(c.weight for c in components)
     if abs(weight_sum - 1.0) > 0.01:
         _log.info("policy_components weights sum %.4f; normalizing to 1.0", weight_sum)
+    if weight_sum <= 0:
+        return 0
 
     score = 0.0
-    for comp in policy.policy_components:
+    for comp in components:
         raw = axis_map[comp.axis]
         for boost in comp.soft_boosts:
             if _matches(boost.term, investor):
@@ -336,7 +334,7 @@ class ScoringService:
             dimension_strengths = DimensionStrengths(
                 strategic_fit=bucket_score(breakdown.thesis_alignment) or "Low",
                 stage_relevance=bucket_score(breakdown.stage_fit) or "Low",
-                capital_alignment=bucket_score(breakdown.check_size_fit) or "Low",
+                capital_alignment=bucket_score(breakdown.check_size_fit) or "Unverified",
                 scientific_depth=sci_depth,
                 market_activity=bucket_score(breakdown.recency) or "Low",
                 geographic_proximity=bucket_score(breakdown.geography) or "Low",

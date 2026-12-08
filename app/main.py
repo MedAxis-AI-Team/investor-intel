@@ -4,6 +4,7 @@ import contextlib
 import logging
 import uuid
 
+import anthropic
 import asyncpg
 import httpx
 from fastapi import Depends, FastAPI, Request
@@ -52,7 +53,7 @@ def create_app() -> FastAPI:
             "signal analysis (SEC, news, X/Grok), weekly digest generation, grant scoring, "
             "and client investor ingestion. "
             "All endpoints return `ApiResponse[T]` with `success`, `request_id`, `data`, and `error` fields. "
-            "Auth is handled upstream by N8N — no API key required on these endpoints."
+            "Every endpoint except `/health` requires the `X-API-Key` header."
         ),
         docs_url="/",
         lifespan=lifespan,
@@ -127,6 +128,41 @@ def create_app() -> FastAPI:
         )
         return JSONResponse(status_code=200, content=body.model_dump())
 
+    def _error(request: Request, status_code: int, code: str, message: str) -> JSONResponse:
+        body = ApiResponse[dict](
+            success=False,
+            request_id=getattr(request.state, "request_id", None),
+            error=ApiError(code=code, message=message),
+        )
+        return JSONResponse(status_code=status_code, content=body.model_dump())
+
+    # Registered before the catch-all; Starlette picks the most specific class (MRO), so
+    # APITimeoutError (a subclass of APIConnectionError) gets its own handler.
+    @app.exception_handler(anthropic.APITimeoutError)
+    async def anthropic_timeout_handler(request: Request, exc: anthropic.APITimeoutError) -> JSONResponse:
+        logger.warning("llm_timeout", extra={"path": request.url.path, "request_id": getattr(request.state, "request_id", None)})
+        return _error(request, 504, "llm_timeout", "LLM request timed out. Retry after a moment.")
+
+    @app.exception_handler(anthropic.APIConnectionError)
+    async def anthropic_connection_handler(request: Request, exc: anthropic.APIConnectionError) -> JSONResponse:
+        logger.error("llm_unreachable", extra={"path": request.url.path, "request_id": getattr(request.state, "request_id", None)})
+        return _error(request, 502, "llm_unreachable", "Could not reach the LLM provider. Retry after a moment.")
+
+    @app.exception_handler(anthropic.APIStatusError)
+    async def anthropic_status_handler(request: Request, exc: anthropic.APIStatusError) -> JSONResponse:
+        logger.error(
+            "llm_upstream_error",
+            extra={"path": request.url.path, "request_id": getattr(request.state, "request_id", None), "upstream_status": exc.status_code},
+        )
+        if exc.status_code == 429 or exc.status_code == 529:
+            return _error(request, 503, "llm_overloaded", "LLM provider is rate-limited or overloaded. Retry after a moment.")
+        return _error(request, 502, "llm_upstream_error", f"LLM provider returned HTTP {exc.status_code}.")
+
+    @app.exception_handler(asyncpg.PostgresError)
+    async def db_error_handler(request: Request, exc: asyncpg.PostgresError) -> JSONResponse:
+        logger.exception("db_error", extra={"path": request.url.path, "request_id": getattr(request.state, "request_id", None)})
+        return _error(request, 503, "db_error", f"Database error ({type(exc).__name__}).")
+
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
         request_id = getattr(request.state, "request_id", None)
@@ -141,7 +177,8 @@ def create_app() -> FastAPI:
         body = ApiResponse[dict](
             success=False,
             request_id=request_id,
-            error=ApiError(code="internal_error", message="internal server error"),
+            # Exception class only (no message) so callers can tell failures apart without leaking data.
+            error=ApiError(code="internal_error", message=f"internal server error ({type(exc).__name__})"),
         )
         return JSONResponse(status_code=500, content=body.model_dump())
 

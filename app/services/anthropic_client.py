@@ -9,6 +9,7 @@ from app.config import Settings
 from app.services._llm_normalizers import (
     compute_expiry,
     enforce_suggested_contact,
+    has_check_size_evidence,
     needs_sci_reg,
     normalize_priority,
     normalize_priority_upper,
@@ -233,7 +234,8 @@ class AnthropicLlmClient(LlmClient):
                 "\nSCORING AXES (0-100 each):\n"
                 "  thesis_alignment (30%): How well the investor's focus matches the client thesis\n"
                 "  stage_fit (25%): How well the investor's typical stage matches the client\n"
-                "  check_size_fit (15%): How well the investor's typical check size matches funding target\n"
+                "  check_size_fit (15%): How well the investor's typical check size matches funding target; "
+                "null if the input gives no evidence of the investor's check size (do not guess)\n"
                 "  scientific_regulatory_fit (15%): Match on scientific/regulatory expertise; null if not applicable\n"
                 "  recency (10%): How recently the investor has been active in this space\n"
                 "  geography (5%): Geographic alignment between investor and client\n\n"
@@ -258,7 +260,7 @@ class AnthropicLlmClient(LlmClient):
                 "  notes: additional context or null\n"
                 "  narrative_summary: 2-3 sentence plain-language summary of why this investor is or isn't a fit\n"
                 "  top_claims: list of 3-5 specific human-readable evidence strings (e.g. 'Invested in 3 Series B medtech companies in 2024')\n\n"
-                "Return JSON with keys: thesis_alignment, stage_fit, check_size_fit, "
+                "Return JSON with keys: thesis_alignment, stage_fit, check_size_fit (int or null), "
                 "scientific_regulatory_fit (int or null), recency, geography (0-100 ints), "
                 "outreach_angle (string), avoid (string), suggested_contact (string), "
                 "confidence_score (0.0-1.0), evidence_urls (list of urls), notes (string or null), "
@@ -276,7 +278,11 @@ class AnthropicLlmClient(LlmClient):
         return LlmInvestorScore(
             thesis_alignment=int(payload["thesis_alignment"]),
             stage_fit=int(payload["stage_fit"]),
-            check_size_fit=int(payload["check_size_fit"]),
+            check_size_fit=(
+                int(payload["check_size_fit"])
+                if payload.get("check_size_fit") is not None and has_check_size_evidence(investor_notes)
+                else None
+            ),
             scientific_regulatory_fit=(
                 (payload.get("scientific_regulatory_fit") and int(payload["scientific_regulatory_fit"]))
                 if score_sci_reg

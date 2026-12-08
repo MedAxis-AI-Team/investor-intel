@@ -232,6 +232,21 @@ def needs_sci_reg(client_thesis: str) -> bool:
     return not _NEGATED_FDA.search(client_thesis)
 
 
+_CHECK_SIZE_EVIDENCE = re.compile(
+    r"[$€£]|\b\d+(\.\d+)?\s*(k|m|mm|bn|b|million|billion)\b|\b(checks?|tickets?|allocations?)\b",
+    re.IGNORECASE,
+)
+
+
+def has_check_size_evidence(investor_notes: str | None) -> bool:
+    """True when the notes mention amounts or check/ticket size at all.
+
+    Without such text the LLM can only guess, so check_size_fit is forced to null.
+    Whether mentioned evidence is conclusive ("check size unknown") is left to the LLM.
+    """
+    return bool(investor_notes and _CHECK_SIZE_EVIDENCE.search(investor_notes))
+
+
 # ---------------------------------------------------------------------------
 # Exact-string enforcement (suggested_contact)
 # ---------------------------------------------------------------------------

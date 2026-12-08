@@ -133,7 +133,7 @@ class ScoreInvestorsRequest(BaseModel):
 class InvestorScoreBreakdown(BaseModel):
     thesis_alignment: int = Field(ge=0, le=100)
     stage_fit: int = Field(ge=0, le=100)
-    check_size_fit: int = Field(ge=0, le=100)
+    check_size_fit: int | None = Field(default=None, ge=0, le=100)  # null = no check-size evidence
     scientific_regulatory_fit: int | None = Field(default=None, ge=0, le=100)
     recency: int = Field(ge=0, le=100)
     geography: int = Field(ge=0, le=100)
@@ -144,7 +144,7 @@ class InvestorScoreBreakdown(BaseModel):
 class DimensionStrengths(BaseModel):
     strategic_fit: DimensionLevel
     stage_relevance: DimensionLevel
-    capital_alignment: DimensionLevel
+    capital_alignment: DimensionLevel | Literal["Unverified"]  # Unverified = founder should confirm check size
     scientific_depth: DimensionLevel | None  # null when scientific_regulatory_fit not scored
     market_activity: DimensionLevel
     geographic_proximity: DimensionLevel

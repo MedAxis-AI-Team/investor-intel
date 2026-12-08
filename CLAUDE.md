@@ -41,7 +41,7 @@ source venv/bin/activate && coverage run -m pytest && coverage report -m        
 - `app/services/ingest_service.py` — `IngestService(pool: asyncpg.Pool)`. Transactional 3-table upsert for client investor ingestion. `get_client_investors(client_id)` returns investor + interaction history for `/score-investors` consolidation. No LLM dependency.
 - `app/models/` — Pydantic request/response models. `common.py` has `ApiResponse[T]` generic wrapper used by all endpoints. `ingest_investor.py` has ingestion models.
 
-**Scoring model (6-axis):** thesis_alignment 30%, stage_fit 25%, check_size_fit 15%, scientific_regulatory_fit 15%, recency 10%, geography 5%. When scientific_regulatory_fit is null, its weight redistributes to thesis_alignment.
+**Scoring model (6-axis):** thesis_alignment 30%, stage_fit 25%, check_size_fit 15%, scientific_regulatory_fit 15%, recency 10%, geography 5%. When scientific_regulatory_fit is null, its weight redistributes to thesis_alignment. When check_size_fit is null (no check-size evidence: forced in code by `has_check_size_evidence()` when the notes mention no amounts/checks/tickets, or returned null by the LLM when evidence is inconclusive), its weight spreads proportionally over the remaining axes and `capital_alignment` shows "Unverified" so the founder knows to confirm it. In a `scoring_policy`, a null check-size component drops out and the rest renormalize.
 
 **Profile-aware scoring (`client_profile` + `modifiers`):** `ClientProfile` accepts `client_profile` (Literal enum, default `"therapeutic"`) and `modifiers` (list of modifier strings, default `[]`). `build_scoring_instructions()` translates these into a `ScoringInstructions` config object that branches the prompt without if/else chains. Profiles: `therapeutic` (default, preserves all existing behavior), `medical_device`, `diagnostics`, `digital_health`, `service_cro`, `platform_tools`. Modifiers (additive): `ai_enabled`, `rpm_saas`, `cross_border_ca`, `ruo_no_reg`. Non-therapeutic profiles set `score_scientific_regulatory=True`, which always scores the axis; `therapeutic` scores it when `needs_sci_reg()` finds regulatory/clinical terms (510(k), IND, Phase 1-3, preclinical, etc.) in the thesis (reframed per profile — device pathway, tech differentiation, etc.). The `_CLASSIFIER_VERSION` string (`"1.0.0-phase1"`) is logged with every run and returned by `/health` as `scoring_classifier`. See [ADR-002](docs/adr/002-profile-aware-scoring-config.md).
 
@@ -62,7 +62,7 @@ source venv/bin/activate && coverage run -m pytest && coverage report -m        
 |---|---|
 | thesis_alignment | strategic_fit |
 | stage_fit | stage_relevance |
-| check_size_fit | capital_alignment |
+| check_size_fit | capital_alignment ("Unverified" if null) |
 | scientific_regulatory_fit | scientific_depth (null if not scored) |
 | recency | market_activity |
 | geography | geographic_proximity |
@@ -75,7 +75,7 @@ Bucketing: raw ≥85 → "High" · ≥70 → "Medium" · <70 → "Low". Implemen
 
 **Testing pattern:** `conftest.py` provides `_FakeLlmClient` that returns deterministic data. Tests override `get_llm_client` dependency — no real Anthropic calls.
 
-**Error handling:** Global catch-all exception handler returns structured `ApiResponse` with `internal_error` code for any unhandled exception. LLM JSON parsing strips markdown code fences and guards against empty responses before `json.loads`.
+**Error handling:** Every error returns the `ApiResponse` envelope with `request_id` and a specific `error.code`: `llm_timeout` (504), `llm_unreachable` (502), `llm_overloaded` (503, Anthropic 429/529), `llm_upstream_error` (502, other Anthropic HTTP errors), `db_error` (503, asyncpg), `held_for_review` (200, unparseable LLM output), `validation_error` (422), `http_error` (401/429 etc.). The catch-all returns `internal_error` (500) with the exception class name only (never its message). LLM JSON parsing strips markdown code fences and guards against empty responses before `json.loads`.
 
 **Signal source types:** `SEC_EDGAR`, `GOOGLE_NEWS`, `OTHER`, `X_GROK`. When `signal_type == "X_GROK"`, the signal prompt includes X-specific engagement/content weighting and returns `x_signal_type` (thesis_statement, conference_signal, fund_activity, portfolio_mention, hiring_signal, general_activity). Non-X_GROK sources return `x_signal_type: null`. Request accepts `x_engagement_data` (replies, reposts, likes, is_original_post, author, author_type) for structured engagement metric injection into the prompt. `SignalInvestorContext` includes `firm`, `SignalClientContext` includes `stage`.
 
