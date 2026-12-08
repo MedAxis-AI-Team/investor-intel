@@ -1,6 +1,6 @@
 # Investor Intelligence API
 
-Stateless FastAPI service that provides LLM-powered investor intelligence. Called from N8N workflows (N8N handles auth upstream). Returns structured intelligence outputs only — delivery and formatting (HTML email, PDF reports, CRM writes, etc.) is handled downstream.
+Stateless FastAPI service that provides LLM-powered investor intelligence. Called from N8N workflows, which authenticate with a shared `X-API-Key`. Returns structured intelligence outputs only — delivery and formatting (HTML email, PDF reports, CRM writes, etc.) is handled downstream.
 
 ## Requirements
 
@@ -37,7 +37,7 @@ Docs UI at `/` (root). Health check at `/health`.
 | `POST` | `/ingest/investor-bundle` | rate limited | Ingest a client's investor entry (atomic 3-table upsert). Requires `SUPABASE_CONNECTION_STRING`. |
 | `GET` | `/ingest/investor-gap/{client_id}` | rate limited | Top investors in core table not yet in client's pipeline. Requires `SUPABASE_CONNECTION_STRING`. |
 
-No API key required — N8N handles auth upstream.
+Every endpoint except `/health` requires the `X-API-Key` header matching `API_KEY` (required when `ENVIRONMENT=production`).
 
 ### Example: score investors
 
@@ -271,6 +271,8 @@ All config via environment variables. See `.env.example` for the full list.
 | `ENVIRONMENT` | `development` | `development` or `production` |
 | `LLM_MODEL` | `claude-opus-4-6` | Claude model to use |
 | `LLM_MAX_TOKENS` | `4096` | Max tokens per LLM response |
+| `LLM_TEMPERATURE` | `0.0` | Sampling temperature; 0 keeps scores repeatable across identical requests |
+| `API_KEY` | — | Shared secret checked against the `X-API-Key` header. Required in production |
 | `REQUEST_TIMEOUT_SECONDS` | `20` | LLM call timeout |
 | `RATE_LIMIT_WINDOW_SECONDS` | `60` | Rate limit window |
 | `RATE_LIMIT_MAX_REQUESTS` | `60` | Max requests per window per IP |

@@ -143,6 +143,7 @@ class LlmClient(Protocol):
         investor_name: str,
         investor_notes: str | None,
         scoring_instructions: ScoringInstructions | None = None,
+        investor_website: str | None = None,
     ) -> LlmInvestorScore:
         raise NotImplementedError
 

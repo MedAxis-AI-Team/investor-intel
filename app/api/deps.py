@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import hmac
 from collections.abc import Callable
 from typing import TypeVar
 
-from fastapi import Depends, Request, Response, status
+from fastapi import Depends, Header, Request, Response, status
 from fastapi import HTTPException
 
 from app.config import Settings, get_settings
@@ -51,3 +52,14 @@ def rate_limit(route_id: str) -> Callable[[Request, Response, Settings], None]:
             raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="rate_limited")
 
     return _dependency
+
+
+def require_api_key(
+    x_api_key: str | None = Header(default=None),
+    settings: Settings = Depends(get_settings),
+) -> None:
+    """Reject requests without the shared secret. Disabled only when API_KEY is unset (dev/test)."""
+    if not settings.api_key:
+        return
+    if not x_api_key or not hmac.compare_digest(x_api_key, settings.api_key):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="unauthorized")

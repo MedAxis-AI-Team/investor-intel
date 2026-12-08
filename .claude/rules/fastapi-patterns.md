@@ -22,4 +22,4 @@ All endpoints return `ApiResponse[T]` with fields: `success`, `request_id`, `dat
 
 ## Rate Limiting
 - Rate limit: `Depends(rate_limit("<route_id>"))` — per IP, in-memory fixed window
-- No API key auth — upstream N8N handles authentication
+- Shared-secret auth: `require_api_key` (in `app/api/deps.py`) is applied to every router except health in `create_app()`; n8n sends `X-API-Key`

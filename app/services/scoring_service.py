@@ -294,6 +294,7 @@ class ScoringService:
                 investor_name=investor.name,
                 investor_notes=investor.notes,
                 scoring_instructions=scoring_instructions,
+                investor_website=investor.website,
             )
 
             breakdown = InvestorScoreBreakdown(
