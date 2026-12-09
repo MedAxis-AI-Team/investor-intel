@@ -135,12 +135,13 @@ class AnthropicLlmClient(LlmClient):
                     " Return ONLY raw JSON — no markdown fences, no explanation, no preamble."
                 )
 
+            extra = {} if self._temperature is None else {"temperature": self._temperature}
             message = await self._client.messages.create(
                 model=self._model,
                 max_tokens=self._max_tokens,
-                temperature=self._temperature,
                 system=current_system,
                 messages=[{"role": "user", "content": user}],
+                **extra,
             )
 
             text = ""

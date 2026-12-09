@@ -22,8 +22,9 @@ class Settings(BaseSettings):
 
     llm_model: str = Field(default="claude-opus-4-6", alias="LLM_MODEL")
     llm_max_tokens: int = Field(default=4096, alias="LLM_MAX_TOKENS", ge=1, le=8192)
-    # 0.0 keeps identical requests from drifting across the tier cutoffs
-    llm_temperature: float = Field(default=0.0, alias="LLM_TEMPERATURE", ge=0.0, le=1.0)
+    # Unset by default: newer Claude models reject sampling parameters with a 400. Set (e.g. 0.0) only on a model
+    # that accepts it, to reduce score drift across the tier cutoffs.
+    llm_temperature: float | None = Field(default=None, alias="LLM_TEMPERATURE", ge=0.0, le=1.0)
 
     # Shared secret required in X-API-Key on every endpoint except /health. Required in production.
     api_key: str = Field(default="", alias="API_KEY")

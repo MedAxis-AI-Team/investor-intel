@@ -31,7 +31,7 @@ source venv/bin/activate && coverage run -m pytest && coverage report -m        
 - `app/config.py` — `Settings` via pydantic-settings, cached with `@lru_cache`. All config from env vars.
 - `app/main.py` — `create_app()` factory. Request-ID middleware, exception handlers, router registration.
 - `app/main_deps.py` — FastAPI DI wiring. Builds services from settings. This is where LlmClient is swapped in tests.
-- `app/api/deps.py` — Rate limiting (in-memory fixed window per IP) and `require_api_key` (constant-time `X-API-Key` check against `API_KEY`; skipped only when unset, which config forbids in production). Applied to all routers except health.
+- `app/api/deps.py` — Rate limiting (in-memory fixed window per IP) and `require_api_key` (constant-time `X-API-Key` check against `API_KEY`; skipped only when unset, which config forbids in production). Applied to all routers except health. The docs UI (`/`), `/openapi.json` and `/redoc` are intentionally public.
 - `app/api/routers/` — One router per endpoint: `score_investors`, `analyze_signal`, `generate_digest`, `score_grants`, `health`, `ingest_investor`.
 - `app/services/llm_client.py` — `LlmClient` Protocol + frozen dataclasses for LLM return types. All services depend on this abstraction.
 - `app/services/anthropic_client.py` — Concrete `AnthropicLlmClient`. Sends structured prompts, parses raw JSON from Claude responses. `_build_profile_section()` injects `CLIENT PROFILE / PROFILE GUIDANCE / MODIFIER GUIDANCE` block from `ScoringInstructions`.

@@ -42,3 +42,22 @@ def test_production_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("API_KEY", raising=False)
     with pytest.raises(ValueError, match="API_KEY"):
         Settings(_env_file=None)
+
+
+def test_non_ascii_key_header_is_401_not_500(keyed_client: TestClient) -> None:
+    res = keyed_client.post("/score-investors", json=_BODY, headers={"X-API-Key": "caf\xe9".encode("latin-1")})
+    assert res.status_code == 401
+
+
+def test_configured_key_with_trailing_whitespace_still_matches(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("API_KEY", "s3cret\n")
+    get_settings.cache_clear()
+    app = create_app()
+    app.dependency_overrides[get_llm_client] = lambda: _FakeLlmClient()
+    res = TestClient(app).post("/score-investors", json=_BODY, headers={"X-API-Key": "s3cret"})
+    assert res.status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/", "/openapi.json"])
+def test_docs_stay_public(keyed_client: TestClient, path: str) -> None:
+    assert keyed_client.get(path).status_code == 200
