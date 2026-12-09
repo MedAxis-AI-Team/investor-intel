@@ -159,7 +159,8 @@ def create_app() -> FastAPI:
         return _error(request, 502, "llm_upstream_error", f"LLM provider returned HTTP {exc.status_code}.")
 
     @app.exception_handler(asyncpg.PostgresError)
-    async def db_error_handler(request: Request, exc: asyncpg.PostgresError) -> JSONResponse:
+    @app.exception_handler(asyncpg.InterfaceError)  # connection/pool failures are not PostgresError subclasses
+    async def db_error_handler(request: Request, exc: Exception) -> JSONResponse:
         logger.exception("db_error", extra={"path": request.url.path, "request_id": getattr(request.state, "request_id", None)})
         return _error(request, 503, "db_error", f"Database error ({type(exc).__name__}).")
 

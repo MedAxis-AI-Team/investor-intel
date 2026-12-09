@@ -113,6 +113,9 @@ def _weighted_overall(*, breakdown: InvestorScoreBreakdown, weights: ScoreWeight
     ]
     scored = [(v, w) for v, w in pairs if v is not None]
     total_w = sum(w for _, w in scored)
+    if total_w <= 0:  # every scored axis has zero weight: unweighted mean beats a ZeroDivisionError
+        _log.warning("scored axes carry zero weight; using unweighted mean")
+        return int(round(sum(v for v, _ in scored) / len(scored)))
     return int(round(sum(v * w for v, w in scored) / total_w))
 
 
@@ -146,12 +149,19 @@ def _policy_weighted_overall(
     }
 
     # Unverified check size drops out and the remaining components renormalize.
+    if abs(sum(c.weight for c in policy.policy_components) - 1.0) > 0.01:
+        _log.info("policy_components weights sum %.4f; normalizing to 1.0",
+                  sum(c.weight for c in policy.policy_components))
     components = [c for c in policy.policy_components if axis_map[c.axis] is not None]
     weight_sum = sum(c.weight for c in components)
-    if abs(weight_sum - 1.0) > 0.01:
-        _log.info("policy_components weights sum %.4f; normalizing to 1.0", weight_sum)
     if weight_sum <= 0:
-        return 0
+        # Nothing the policy weights is scorable (e.g. only an unverified check size). Returning 0 would read as
+        # "worst fit", so score on the axes we do have.
+        _log.warning("policy has no scorable weighted component; using unweighted mean of scored axes")
+        scored = [v for v in (breakdown.thesis_alignment, breakdown.stage_fit, breakdown.check_size_fit,
+                              breakdown.scientific_regulatory_fit, breakdown.recency, breakdown.geography)
+                  if v is not None]
+        return int(round(sum(scored) / len(scored)))
 
     score = 0.0
     for comp in components:

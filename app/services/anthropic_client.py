@@ -10,6 +10,7 @@ from app.services._llm_normalizers import (
     compute_expiry,
     enforce_suggested_contact,
     has_check_size_evidence,
+    nullable_score,
     needs_sci_reg,
     normalize_priority,
     normalize_priority_upper,
@@ -280,9 +281,7 @@ class AnthropicLlmClient(LlmClient):
             thesis_alignment=int(payload["thesis_alignment"]),
             stage_fit=int(payload["stage_fit"]),
             check_size_fit=(
-                int(payload["check_size_fit"])
-                if payload.get("check_size_fit") is not None and has_check_size_evidence(investor_notes)
-                else None
+                nullable_score(payload.get("check_size_fit")) if has_check_size_evidence(investor_notes) else None
             ),
             scientific_regulatory_fit=(
                 (payload.get("scientific_regulatory_fit") and int(payload["scientific_regulatory_fit"]))
