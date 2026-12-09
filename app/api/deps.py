@@ -61,5 +61,8 @@ def require_api_key(
     """Reject requests without the shared secret. Disabled only when API_KEY is unset (dev/test)."""
     if not settings.api_key:
         return
-    if not x_api_key or not hmac.compare_digest(x_api_key, settings.api_key):
+    # Compare bytes: compare_digest raises TypeError on non-ASCII str, which would turn a bad header into a 500.
+    # Strip the configured key: a pasted trailing newline/space would otherwise cause permanent 401s.
+    expected = settings.api_key.strip().encode("utf-8")
+    if not x_api_key or not hmac.compare_digest(x_api_key.strip().encode("utf-8"), expected):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="unauthorized")

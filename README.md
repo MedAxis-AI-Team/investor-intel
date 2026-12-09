@@ -37,7 +37,7 @@ Docs UI at `/` (root). Health check at `/health`.
 | `POST` | `/ingest/investor-bundle` | rate limited | Ingest a client's investor entry (atomic 3-table upsert). Requires `SUPABASE_CONNECTION_STRING`. |
 | `GET` | `/ingest/investor-gap/{client_id}` | rate limited | Top investors in core table not yet in client's pipeline. Requires `SUPABASE_CONNECTION_STRING`. |
 
-Every endpoint except `/health` requires the `X-API-Key` header matching `API_KEY` (required when `ENVIRONMENT=production`).
+Every endpoint except `/health` requires the `X-API-Key` header matching `API_KEY` (required when `ENVIRONMENT=production`). The docs UI (`/`), `/openapi.json` and `/redoc` are intentionally public. If `API_KEY` is empty outside production, auth is disabled.
 
 ### Example: score investors
 
@@ -271,7 +271,7 @@ All config via environment variables. See `.env.example` for the full list.
 | `ENVIRONMENT` | `development` | `development` or `production` |
 | `LLM_MODEL` | `claude-opus-4-6` | Claude model to use |
 | `LLM_MAX_TOKENS` | `4096` | Max tokens per LLM response |
-| `LLM_TEMPERATURE` | `0.0` | Sampling temperature; 0 keeps scores repeatable across identical requests |
+| `LLM_TEMPERATURE` | unset | Optional sampling temperature, sent only when set. Newer Claude models reject it (400), so leave unset unless the model accepts it. Even at 0 scores are not guaranteed identical |
 | `API_KEY` | — | Shared secret checked against the `X-API-Key` header. Required in production |
 | `REQUEST_TIMEOUT_SECONDS` | `20` | LLM call timeout |
 | `RATE_LIMIT_WINDOW_SECONDS` | `60` | Rate limit window |
