@@ -25,6 +25,8 @@ services:
         sync: false
       - key: SUPABASE_CONNECTION_STRING
         sync: false
+      - key: API_KEY
+        sync: false
 
       # Optional tuning (defaults are in app/config.py)
       - key: REQUEST_TIMEOUT_SECONDS

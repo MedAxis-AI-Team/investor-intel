@@ -6,7 +6,7 @@ import uuid
 
 import asyncpg
 import httpx
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -17,6 +17,7 @@ from app.api.routers.health import router as health_router
 from app.api.routers.ingest_investor import router as ingest_investor_router
 from app.api.routers.score_grants import router as score_grants_router
 from app.api.routers.score_investors import router as score_investors_router
+from app.api.deps import require_api_key
 from app.config import get_settings
 from app.infra.logging import redact_headers
 from app.models.common import ApiError, ApiResponse
@@ -145,11 +146,12 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=500, content=body.model_dump())
 
     app.include_router(health_router)
-    app.include_router(score_investors_router)
-    app.include_router(analyze_signal_router)
-    app.include_router(generate_digest_router)
-    app.include_router(score_grants_router)
-    app.include_router(ingest_investor_router)
+    auth = [Depends(require_api_key)]
+    app.include_router(score_investors_router, dependencies=auth)
+    app.include_router(analyze_signal_router, dependencies=auth)
+    app.include_router(generate_digest_router, dependencies=auth)
+    app.include_router(score_grants_router, dependencies=auth)
+    app.include_router(ingest_investor_router, dependencies=auth)
 
     return app
 

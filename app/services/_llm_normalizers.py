@@ -206,7 +206,8 @@ def compute_expiry(signal_type: str, published_at: str | None) -> str:
 # ---------------------------------------------------------------------------
 
 _POSITIVE_REG_TERMS = re.compile(
-    r"\b(510\(k\)|pma|de\s*novo|clinical\s+trials?|eua|premarket)\b",
+    r"\b(510\(k\)|pma|de\s*novo|clinical\s+trials?|eua|premarket|"
+    r"ind|nda|bla|phase\s*(1|2|3|i{1,3})[ab]?|pre-?clinical|clinical[- ]stage|orphan)\b",
     re.IGNORECASE,
 )
 

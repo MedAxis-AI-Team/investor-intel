@@ -15,7 +15,7 @@ paths:
 - Cross-endpoint edge cases: `tests/api/test_bulletproof.py` (58 variance + validation tests)
 - Smoke tests with realistic payloads: `tests/api/test_smoke.py`
 - Benchmark infrastructure tests: `tests/benchmark/` (separate from API tests)
-- No auth headers needed — auth is handled upstream by N8N
+- Auth: set `API_KEY` via `monkeypatch.setenv` + `get_settings.cache_clear()` to test `X-API-Key`; with it unset, auth is off (see `tests/api/test_auth.py`)
 - Assert `ApiResponse` structure, not just status codes
 - Test validation (422), rate limiting (429), and happy path (200)
 - Coverage target: 80%+

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 from fastapi.testclient import TestClient
 
 from app.config import get_settings
@@ -57,6 +59,7 @@ def test_score_investors_penalizes_missing_evidence(monkeypatch) -> None:
             investor_name: str,
             investor_notes: str | None,
             scoring_instructions=None,
+            investor_website=None,
         ) -> LlmInvestorScore:
             return LlmInvestorScore(
                 thesis_alignment=80,
@@ -106,6 +109,7 @@ def test_score_investors_website_acts_as_evidence_fallback(monkeypatch) -> None:
             investor_name: str,
             investor_notes: str | None,
             scoring_instructions=None,
+            investor_website=None,
         ) -> LlmInvestorScore:
             return LlmInvestorScore(
                 thesis_alignment=80,
@@ -251,6 +255,7 @@ def test_score_investors_null_scientific_regulatory_fit(monkeypatch) -> None:
             investor_name: str,
             investor_notes: str | None,
             scoring_instructions=None,
+            investor_website=None,
         ) -> LlmInvestorScore:
             return LlmInvestorScore(
                 thesis_alignment=80,
@@ -360,9 +365,54 @@ def test_therapeutic_default_preserves_existing_behavior(client) -> None:
     assert res.status_code == 200
     body = res.json()
     assert body["success"] is True
-    # therapeutic + no FDA terms in thesis → scientific_regulatory_fit is null
+    # therapeutic + no regulatory terms in thesis → scientific_regulatory_fit is null
     advisor = body["data"]["advisor_data"][0]
     assert advisor["full_axis_breakdown"]["scientific_regulatory_fit"] is None
+
+
+def test_real_client_scores_sci_reg_for_therapeutic_thesis(monkeypatch) -> None:
+    """Regression: real client ignored the thesis when a profile was set, so therapeutic runs were always null."""
+    from app.services.anthropic_client import AnthropicLlmClient
+    from app.services.scoring_config import build_scoring_instructions
+
+    async def _fake_json_call(self, *, system: str, user: str) -> dict:
+        return _SCORE_PAYLOAD
+
+    monkeypatch.setattr(AnthropicLlmClient, "_json_call", _fake_json_call)
+    llm = AnthropicLlmClient(settings=get_settings())
+    score = asyncio.run(llm.score_investor(
+        client_name="C", client_thesis="Phase 2 oncology antibody, IND cleared.",
+        client_geography=None, client_funding_target=None, investor_name="Firm A",
+        investor_notes=None, scoring_instructions=build_scoring_instructions("therapeutic", []),
+    ))
+    assert score.scientific_regulatory_fit == 75
+
+
+_SCORE_PAYLOAD = {
+    "thesis_alignment": 80, "stage_fit": 70, "check_size_fit": 60,
+    "scientific_regulatory_fit": 75, "recency": 50, "geography": 40,
+    "outreach_angle": "x", "avoid": "y", "suggested_contact": "Not identified",
+    "confidence_score": 0.8, "evidence_urls": [], "notes": None,
+    "narrative_summary": "z", "top_claims": ["a", "b", "c"],
+}
+
+
+def test_website_reaches_score_prompt(monkeypatch) -> None:
+    from app.services.anthropic_client import AnthropicLlmClient
+
+    captured: dict = {}
+
+    async def _fake_json_call(self, *, system: str, user: str) -> dict:
+        captured["user"] = user
+        return _SCORE_PAYLOAD
+
+    monkeypatch.setattr(AnthropicLlmClient, "_json_call", _fake_json_call)
+    llm = AnthropicLlmClient(settings=get_settings())
+    asyncio.run(llm.score_investor(
+        client_name="C", client_thesis="t", client_geography=None, client_funding_target=None,
+        investor_name="Firm A", investor_notes=None, investor_website="https://firma.vc",
+    ))
+    assert "Investor website: https://firma.vc" in captured["user"]
 
 
 def test_llm_retry_exhausted_returns_held_for_review(monkeypatch) -> None:

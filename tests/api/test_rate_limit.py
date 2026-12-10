@@ -27,6 +27,7 @@ class _LocalFakeLlmClient:
         investor_name: str,
         investor_notes: str | None,
         scoring_instructions=None,
+        investor_website=None,
     ) -> LlmInvestorScore:
         return LlmInvestorScore(
             thesis_alignment=80,

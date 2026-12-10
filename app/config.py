@@ -22,6 +22,12 @@ class Settings(BaseSettings):
 
     llm_model: str = Field(default="claude-opus-4-6", alias="LLM_MODEL")
     llm_max_tokens: int = Field(default=4096, alias="LLM_MAX_TOKENS", ge=1, le=8192)
+    # Unset by default: newer Claude models reject sampling parameters with a 400. Set (e.g. 0.0) only on a model
+    # that accepts it, to reduce score drift across the tier cutoffs.
+    llm_temperature: float | None = Field(default=None, alias="LLM_TEMPERATURE", ge=0.0, le=1.0)
+
+    # Shared secret required in X-API-Key on every endpoint except /health. Required in production.
+    api_key: str = Field(default="", alias="API_KEY")
 
     rate_limit_window_seconds: int = Field(default=60, alias="RATE_LIMIT_WINDOW_SECONDS")
     rate_limit_max_requests: int = Field(default=60, alias="RATE_LIMIT_MAX_REQUESTS")
@@ -44,6 +50,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _validate_thresholds_and_weights(self) -> "Settings":
+        if self.environment == "production" and not self.api_key:
+            raise ValueError("API_KEY must be set in production")
         if self.confidence_high_threshold < self.confidence_medium_threshold:
             raise ValueError("CONFIDENCE_HIGH_THRESHOLD must be >= CONFIDENCE_MEDIUM_THRESHOLD")
 

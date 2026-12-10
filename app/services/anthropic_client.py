@@ -121,6 +121,7 @@ class AnthropicLlmClient(LlmClient):
         self._client = AsyncAnthropic(api_key=settings.anthropic_api_key, timeout=settings.request_timeout_seconds)
         self._model = settings.llm_model
         self._max_tokens = settings.llm_max_tokens
+        self._temperature = settings.llm_temperature
 
     async def _json_call(self, *, system: str, user: str) -> dict:
         last_raw = ""
@@ -133,11 +134,13 @@ class AnthropicLlmClient(LlmClient):
                     " Return ONLY raw JSON — no markdown fences, no explanation, no preamble."
                 )
 
+            extra = {} if self._temperature is None else {"temperature": self._temperature}
             message = await self._client.messages.create(
                 model=self._model,
                 max_tokens=self._max_tokens,
                 system=current_system,
                 messages=[{"role": "user", "content": user}],
+                **extra,
             )
 
             text = ""
@@ -196,12 +199,14 @@ class AnthropicLlmClient(LlmClient):
         investor_name: str,
         investor_notes: str | None,
         scoring_instructions: ScoringInstructions | None = None,
+        investor_website: str | None = None,
     ) -> LlmInvestorScore:
         notes_section = (
             f"\nPerplexity-enriched thesis context (use this to improve thesis_alignment scoring):\n{investor_notes}"
             if investor_notes
             else ""
         )
+        website_section = f"\nInvestor website: {investor_website}" if investor_website else ""
         geography_section = f"\nClient geography: {client_geography}" if client_geography else ""
         funding_section = f"\nFunding target: {client_funding_target}" if client_funding_target else ""
 
@@ -223,6 +228,7 @@ class AnthropicLlmClient(LlmClient):
                 f"{geography_section}"
                 f"{funding_section}"
                 f"\nInvestor: {investor_name}"
+                f"{website_section}"
                 f"{notes_section}\n"
                 f"{profile_section}"
                 "\nSCORING AXES (0-100 each):\n"
@@ -261,14 +267,11 @@ class AnthropicLlmClient(LlmClient):
             ),
         )
 
-        # Determine whether to score the scientific_regulatory_fit axis.
-        # If scoring_instructions explicitly enables it, always score.
-        # Otherwise, fall back to needs_sci_reg() which reads FDA terms from the thesis.
+        # Profiles that force the axis (device, Dx, ...) always score it; otherwise
+        # (therapeutic default) defer to regulatory terms in the thesis.
         score_sci_reg = (
-            scoring_instructions.score_scientific_regulatory
-            if scoring_instructions is not None
-            else needs_sci_reg(client_thesis)
-        )
+            scoring_instructions is not None and scoring_instructions.score_scientific_regulatory
+        ) or needs_sci_reg(client_thesis)
 
         top_claims_raw = payload.get("top_claims") or []
         return LlmInvestorScore(
