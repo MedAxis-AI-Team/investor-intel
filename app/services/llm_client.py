@@ -22,7 +22,7 @@ class LlmRetryExhaustedError(Exception):
 class LlmInvestorScore:
     thesis_alignment: int
     stage_fit: int
-    check_size_fit: int
+    check_size_fit: int | None
     scientific_regulatory_fit: int | None
     recency: int
     geography: int
