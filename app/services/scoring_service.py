@@ -100,7 +100,7 @@ class ScoreWeights:
 
 def _weighted_overall(*, breakdown: InvestorScoreBreakdown, weights: ScoreWeights) -> int:
     # Null sci/reg: its weight goes to thesis_alignment.
-    # Null check size: its weight spreads proportionally over the remaining axes.
+    # Null check size or geography: its weight spreads proportionally over the remaining axes.
     sci_reg = breakdown.scientific_regulatory_fit
     thesis_w = weights.thesis_alignment + (weights.scientific_regulatory_fit if sci_reg is None else 0.0)
     pairs = [
@@ -145,10 +145,10 @@ def _policy_weighted_overall(
         "check_size_fit": None if breakdown.check_size_fit is None else float(breakdown.check_size_fit),
         "scientific_regulatory_fit": float(breakdown.scientific_regulatory_fit or 0),
         "recency": float(breakdown.recency),
-        "geography": float(breakdown.geography),
+        "geography": None if breakdown.geography is None else float(breakdown.geography),
     }
 
-    # Unverified check size drops out and the remaining components renormalize.
+    # Unverified check size or geography drops out and the remaining components renormalize.
     if abs(sum(c.weight for c in policy.policy_components) - 1.0) > 0.01:
         _log.info("policy_components weights sum %.4f; normalizing to 1.0",
                   sum(c.weight for c in policy.policy_components))
@@ -347,7 +347,7 @@ class ScoringService:
                 capital_alignment=bucket_score(breakdown.check_size_fit) or "Unverified",
                 scientific_depth=sci_depth,
                 market_activity=bucket_score(breakdown.recency) or "Low",
-                geographic_proximity=bucket_score(breakdown.geography) or "Low",
+                geographic_proximity=bucket_score(breakdown.geography) or "Unverified",
             )
 
             results.append(InvestorScore(

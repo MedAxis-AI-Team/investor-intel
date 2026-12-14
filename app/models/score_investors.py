@@ -136,7 +136,7 @@ class InvestorScoreBreakdown(BaseModel):
     check_size_fit: int | None = Field(default=None, ge=0, le=100)  # null = no check-size evidence
     scientific_regulatory_fit: int | None = Field(default=None, ge=0, le=100)
     recency: int = Field(ge=0, le=100)
-    geography: int = Field(ge=0, le=100)
+    geography: int | None = Field(default=None, ge=0, le=100)  # null = no location evidence or no client geography
 
 
 # ── Client-facing score ─────────────────────────────────────────────────────
@@ -147,7 +147,7 @@ class DimensionStrengths(BaseModel):
     capital_alignment: DimensionLevel | Literal["Unverified"]  # Unverified = founder should confirm check size
     scientific_depth: DimensionLevel | None  # null when scientific_regulatory_fit not scored
     market_activity: DimensionLevel
-    geographic_proximity: DimensionLevel
+    geographic_proximity: DimensionLevel | Literal["Unverified"]  # Unverified = investor or client location unknown
 
 
 class InvestorInteractionBrief(BaseModel):
