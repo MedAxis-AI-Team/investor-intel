@@ -232,6 +232,35 @@ def needs_sci_reg(client_thesis: str) -> bool:
     return not _NEGATED_FDA.search(client_thesis)
 
 
+_CHECK_SIZE_EVIDENCE = re.compile(
+    r"[$€£]|\b\d+(\.\d+)?\s*(k|m|mm|bn|b|mil|million|billion)\b|\b\d{1,3}(,\d{3})+\b"
+    r"|\b(checks?|cheques?|tickets?|allocations?)\b",
+    re.IGNORECASE,
+)
+
+
+def nullable_score(value: object) -> int | None:
+    """0-100 int from an untrusted LLM value, or None when it is null or not a usable number.
+
+    The prompt invites null for unknown, so models also emit "N/A" or "unknown". Out-of-range numbers are clamped.
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return max(0, min(100, int(value)))
+    except (TypeError, ValueError, OverflowError):  # OverflowError: inf
+        return None
+
+
+def has_check_size_evidence(investor_notes: str | None) -> bool:
+    """True when the notes mention amounts or check/ticket size at all.
+
+    Without such text the LLM can only guess, so check_size_fit is forced to null.
+    Whether mentioned evidence is conclusive ("check size unknown") is left to the LLM.
+    """
+    return bool(investor_notes and _CHECK_SIZE_EVIDENCE.search(investor_notes))
+
+
 # ---------------------------------------------------------------------------
 # Exact-string enforcement (suggested_contact)
 # ---------------------------------------------------------------------------
