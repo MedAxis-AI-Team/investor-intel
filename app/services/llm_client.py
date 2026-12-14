@@ -25,7 +25,7 @@ class LlmInvestorScore:
     check_size_fit: int | None
     scientific_regulatory_fit: int | None
     recency: int
-    geography: int
+    geography: int | None
     notes: str | None
     outreach_angle: str
     avoid: str | None

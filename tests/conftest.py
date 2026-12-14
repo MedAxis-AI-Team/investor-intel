@@ -59,7 +59,7 @@ class _FakeLlmClient:
             check_size_fit=60,
             scientific_regulatory_fit=55 if _has_fda else None,
             recency=65,
-            geography=50,
+            geography=50 if client_geography else None,  # mirrors the real client: no client geography, no score
             notes=f"Scored {investor_name} for {client_name}.",
             outreach_angle=f"Reach out to {investor_name} about thesis alignment.",
             avoid=None,

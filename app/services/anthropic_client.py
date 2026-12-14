@@ -240,7 +240,8 @@ class AnthropicLlmClient(LlmClient):
                 "null if the input gives no evidence of the investor's check size (do not guess)\n"
                 "  scientific_regulatory_fit (15%): Match on scientific/regulatory expertise; null if not applicable\n"
                 "  recency (10%): How recently the investor has been active in this space\n"
-                "  geography (5%): Geographic alignment between investor and client\n\n"
+                "  geography (5%): Geographic alignment between investor and client; null if the investor's "
+                "location is not stated in the input or no client geography is given (do not guess)\n\n"
                 "CONTENT RULES:\n"
                 "- suggested_contact: If no named partner or contact is identifiable from the "
                 "investor data provided, return exactly \"Not identified\". Do NOT guess a "
@@ -263,7 +264,7 @@ class AnthropicLlmClient(LlmClient):
                 "  narrative_summary: 2-3 sentence plain-language summary of why this investor is or isn't a fit\n"
                 "  top_claims: list of 3-5 specific human-readable evidence strings (e.g. 'Invested in 3 Series B medtech companies in 2024')\n\n"
                 "Return JSON with keys: thesis_alignment, stage_fit, check_size_fit (int or null), "
-                "scientific_regulatory_fit (int or null), recency, geography (0-100 ints), "
+                "scientific_regulatory_fit (int or null), recency (0-100 int), geography (int or null), "
                 "outreach_angle (string), avoid (string), suggested_contact (string), "
                 "confidence_score (0.0-1.0), evidence_urls (list of urls), notes (string or null), "
                 "narrative_summary (string), top_claims (list of 3-5 strings)."
@@ -289,7 +290,8 @@ class AnthropicLlmClient(LlmClient):
                 else None
             ),
             recency=int(payload["recency"]),
-            geography=int(payload["geography"]),
+            # No client geography means nothing to compare against: forced null in code, whatever the LLM returns.
+            geography=nullable_score(payload.get("geography")) if client_geography and client_geography.strip() else None,
             notes=_truncate_notes(payload.get("notes")),
             outreach_angle=str(payload["outreach_angle"]),
             avoid=str(payload["avoid"]) if payload.get("avoid") else None,
